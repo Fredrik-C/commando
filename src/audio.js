@@ -128,7 +128,7 @@ export class AudioSys {
     this.musicBpm = 100;
     this.music16th = 60 / this.musicBpm / 4;
     this.musicGainNode = this.ctx.createGain();
-    this.musicGainNode.gain.value = 0.2;
+    this.musicGainNode.gain.value = 0.6;
     this.musicGainNode.connect(this.master);
     this.musicStep = 0;
     this.musicNextTime = this.ctx.currentTime + 0.06;

@@ -180,7 +180,7 @@ export class Game {
     this.exitSniper();
     this.audio.unlock();
     this.audio.startMusic();
-    this.audio.setMusicVolume(0.2);
+    this.audio.setMusicVolume(0.6);
     this.resetRun();
     this.state = 'playing';
     this.hud.hideMenu();
@@ -199,7 +199,7 @@ export class Game {
     if (p && this.state !== 'playing') return;
     if (!p && this.state !== 'paused') return;
     this.state = p ? 'paused' : 'playing';
-    this.audio.setMusicVolume(p ? 0.05 : 0.2);
+    this.audio.setMusicVolume(p ? 0.15 : 0.6);
     this.hud.setPaused(p);
     this.mouse.down = false;
     this.clock.getDelta(); // discard pause-time delta
