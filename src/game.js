@@ -180,6 +180,7 @@ export class Game {
     this.exitSniper();
     this.audio.unlock();
     this.audio.startMusic();
+    this.audio.setMusicVolume(0.2);
     this.resetRun();
     this.state = 'playing';
     this.hud.hideMenu();
@@ -198,6 +199,7 @@ export class Game {
     if (p && this.state !== 'playing') return;
     if (!p && this.state !== 'paused') return;
     this.state = p ? 'paused' : 'playing';
+    this.audio.setMusicVolume(p ? 0.05 : 0.2);
     this.hud.setPaused(p);
     this.mouse.down = false;
     this.clock.getDelta(); // discard pause-time delta
@@ -770,6 +772,7 @@ export class Game {
     this.state = 'gameover';
     this.mouse.down = false;
     this.audio.gameOver();
+    this.audio.stopMusic();
     this.shake = 1.2;
     this.particles.burst(new THREE.Vector3(this.player.pos.x, 1, this.player.pos.z), { count: 60, color: 0xffa040, speed: 9, life: 1.3, size: 1.4, gravity: 10 });
     this.particles.burst(new THREE.Vector3(this.player.pos.x, 1.6, this.player.pos.z), { count: 30, color: 0xff4d4d, speed: 6, life: 1.0, size: 1.1, gravity: 8 });
@@ -783,6 +786,7 @@ export class Game {
     this.state = 'won';
     this.mouse.down = false;
     this.audio.win();
+    this.audio.stopMusic();
     this.score += 500;
     this.hud.bannerText('MISSION COMPLETE');
     this.hud.showGameOver('MISSION COMPLETE', this.score, this.kills, true);
