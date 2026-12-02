@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>COMMANDO — Arena Commander</title>
+    <style>
+      :root {
+        --accent: #ffb02e;
+        --teal: #37e0c8;
+        --danger: #ff4d4d;
+        --panel: rgba(10, 16, 24, 0.72);
+        --line: rgba(255, 255, 255, 0.10);
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; overflow: hidden; background: #07090d; }
+      body { font-family: "Segoe UI", system-ui, sans-serif; color: #e8eef4; user-select: none; }
+      #app { position: fixed; inset: 0; }
+      canvas { display: block; }
+
+      #vignette {
+        position: fixed; inset: 0; pointer-events: none; z-index: 5;
+        background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.55) 100%);
+      }
+
+      #sniper-scope { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 7; }
+      body.sniper #sniper-scope { display: block; }
+      #sniper-scope::before {
+        content: ""; position: absolute; inset: 0;
+        background: radial-gradient(circle at 50% 50%, transparent 52%, rgba(0,0,0,0.94) 88%);
+      }
+      #sniper-scope::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 60px 24px rgba(0,0,0,0.75); border-radius: 0; }
+      #sniper-cross { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; transform: translate(-50%, -50%); pointer-events: none; }
+      #sniper-cross::before, #sniper-cross::after { content: ""; position: absolute; background: rgba(120,255,225,0.95); box-shadow: 0 0 6px rgba(55,224,200,0.9); }
+      #sniper-cross::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+      #sniper-cross::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+      #sniper-cross .dot { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; border-radius: 50%; border: 1.5px solid rgba(120,255,225,0.9); transform: translate(-50%, -50%); }
+      body.sniper #crosshair { display: none; }
+      #damage-flash {
+        position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0;
+        background: radial-gradient(ellipse at center, rgba(255,40,40,0.10) 40%, rgba(255,30,30,0.45) 100%);
+        transition: opacity 0.09s linear;
+      }
+
+      #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; opacity: 0; transition: opacity 0.35s; }
+      #hud.visible { opacity: 1; }
+      .hud-top-left, .hud-top-right { position: absolute; top: 18px; display: flex; flex-direction: column; gap: 8px; }
+      .hud-top-left { left: 20px; }
+      .hud-top-right { right: 20px; align-items: flex-end; }
+      .label { font-size: 10px; letter-spacing: 0.22em; color: #9fb2c4; text-transform: uppercase; }
+      #health-bar { width: 240px; height: 14px; background: rgba(255,255,255,0.08); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+      #health-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #37e0c8, #8ef0d8); transition: width 0.15s; }
+      #health-fill.low { background: linear-gradient(90deg, #ff4d4d, #ff9a5a); }
+      #score-val { font-size: 22px; font-weight: 700; color: #fff; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+      #wave-val { font-size: 13px; color: var(--accent); letter-spacing: 0.18em; font-weight: 700; }
+      #minimap { width: 148px; height: 148px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+
+      #weapon-box { position: absolute; right: 24px; bottom: 22px; text-align: right; }
+      #ammo-mag { font-size: 44px; font-weight: 800; color: #fff; line-height: 1; font-variant-numeric: tabular-nums; }
+      #ammo-reserve { font-size: 14px; color: #9fb2c4; margin-left: 6px; }
+      #reload-hint { font-size: 11px; letter-spacing: 0.2em; color: var(--accent); margin-top: 4px; height: 14px; }
+      #crosshair {
+        position: fixed; width: 34px; height: 34px; margin: -17px 0 0 -17px; z-index: 11; pointer-events: none;
+        opacity: 0; transition: opacity 0.2s;
+      }
+      #crosshair.visible { opacity: 1; }
+      #crosshair::before, #crosshair::after { content: ""; position: absolute; background: var(--teal); box-shadow: 0 0 6px rgba(55,224,200,0.8); }
+      #crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+      #crosshair::after { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+      #banner {
+        position: absolute; top: 22%; left: 50%; transform: translateX(-50%);
+        font-size: 46px; font-weight: 800; letter-spacing: 0.28em; color: #fff; text-align: center;
+        text-shadow: 0 0 24px rgba(255,176,46,0.65), 0 2px 0 rgba(0,0,0,0.6);
+        opacity: 0; transition: opacity 0.3s; white-space: nowrap;
+      }
+      #counter-row { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 18px; align-items: center;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 8px 20px; }
+      #counter-row .stat { font-size: 12px; letter-spacing: 0.18em; color: #9fb2c4; }
+      #counter-row .stat b { color: #fff; font-size: 14px; margin-left: 6px; }
+
+      .overlay {
+        position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 22px;
+        background: radial-gradient(ellipse at 50% 35%, rgba(16,24,36,0.88), rgba(5,8,12,0.96));
+        backdrop-filter: blur(3px); transition: opacity 0.35s;
+      }
+      .overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+      .title {
+        font-size: clamp(44px, 8vw, 88px); font-weight: 900; letter-spacing: 0.32em; text-indent: 0.32em;
+        background: linear-gradient(180deg, #fff 20%, #ffc46b 55%, #ff7a2e 100%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+        filter: drop-shadow(0 4px 18px rgba(255,140,40,0.35));
+      }
+      .subtitle { font-size: 12px; letter-spacing: 0.42em; color: var(--teal); text-indent: 0.42em; }
+      .controls-grid { display: grid; grid-template-columns: repeat(2, auto); gap: 8px 26px; font-size: 13px; color: #c8d4e0; }
+      .controls-grid b { color: #fff; background: rgba(255,255,255,0.09); border: 1px solid var(--line); border-radius: 6px; padding: 2px 9px; margin-right: 8px; font-family: inherit; }
+      .btn {
+        pointer-events: auto; cursor: pointer; border: none; border-radius: 12px;
+        padding: 16px 52px; font-size: 18px; font-weight: 800; letter-spacing: 0.28em; text-indent: 0.28em;
+        color: #10151d; background: linear-gradient(180deg, #ffd277, #ff9a2e);
+        box-shadow: 0 6px 30px rgba(255,150,40,0.35), inset 0 1px 0 rgba(255,255,255,0.6);
+        transition: transform 0.12s, box-shadow 0.12s;
+      }
+      .btn:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 10px 36px rgba(255,150,40,0.5), inset 0 1px 0 rgba(255,255,255,0.6); }
+      .btn:active { transform: translateY(1px); }
+      .gameover-title { font-size: clamp(34px, 6vw, 64px); font-weight: 900; letter-spacing: 0.3em; text-indent: 0.3em; color: #ff5a4d; text-shadow: 0 0 30px rgba(255,60,40,0.5); }
+      .gameover-title.won { color: #ffb02e; text-shadow: 0 0 30px rgba(255,176,46,0.55); }
+      .final-stats { display: flex; gap: 34px; }
+      .final-stats .s { text-align: center; }
+      .final-stats .s .v { font-size: 34px; font-weight: 800; color: #fff; }
+      .final-stats .s .k { font-size: 10px; letter-spacing: 0.24em; color: #9fb2c4; text-transform: uppercase; margin-top: 4px; }
+
+      .popup {
+        position: fixed; z-index: 12; pointer-events: none; font-weight: 800; font-size: 17px; color: #ffd277;
+        text-shadow: 0 2px 6px rgba(0,0,0,0.8); animation: float-up 0.9s ease-out forwards; transform: translate(-50%,-50%);
+      }
+      @keyframes float-up {
+        0% { opacity: 0; transform: translate(-50%,-50%) scale(0.7); }
+        15% { opacity: 1; transform: translate(-50%,-70%) scale(1.15); }
+        100% { opacity: 0; transform: translate(-50%,-190%) scale(0.95); }
+      }
+
+      @media (max-width: 760px) {
+        #health-bar { width: 170px; }
+        #minimap { width: 108px; height: 108px; }
+        #ammo-mag { font-size: 32px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="vignette"></div>
+    <div id="damage-flash"></div>
+    <div id="sniper-scope"><div id="sniper-cross"><div class="dot"></div></div></div>
+
+    <div id="hud">
+      <div class="hud-top-left">
+        <div class="label">Health</div>
+        <div id="health-bar"><div id="health-fill"></div></div>
+        <div class="label" style="margin-top:6px">Score</div>
+        <div id="score-val">0</div>
+        <div id="wave-val">REACH THE EXIT</div>
+      </div>
+      <div class="hud-top-right">
+        <canvas id="minimap" width="296" height="296"></canvas>
+      </div>
+      <div id="weapon-box">
+        <div><span id="ammo-mag">12</span><span id="ammo-reserve">/ 96</span></div>
+        <div id="reload-hint"></div>
+      </div>
+      <div id="counter-row">
+        <span class="stat">KILLS<b id="kills-val">0</b></span>
+        <span class="stat">HOSTILES<b id="hostiles-val">0</b></span>
+        <span class="stat">GRENADES<b id="grenades-val">2</b></span>
+      </div>
+      <div id="banner"></div>
+    </div>
+    <div id="crosshair"></div>
+
+    <div id="menu" class="overlay">
+      <div class="title">COMMANDO</div>
+      <div class="subtitle">ARENA COMMANDER</div>
+      <div class="controls-grid">
+        <div><b>W A S D</b>Move</div>
+        <div><b>MOUSE</b>Aim</div>
+        <div><b>LMB</b>Fire</div>
+        <div><b>R</b>Reload</div>
+        <div><b>G</b>Grenade</div>
+        <div><b>SHIFT</b>Sprint</div>
+        <div><b>ESC</b>Pause</div>
+        <div><b>M</b>Music</div>
+      </div>
+      <button id="start-btn" class="btn">DEPLOY</button>
+      <div style="font-size:11px;color:#5f7182;letter-spacing:0.2em">INFILTRATE THE BASE — REACH THE EXIT</div>
+    </div>
+
+    <div id="pause" class="overlay hidden">
+      <div class="title" style="font-size:48px">PAUSED</div>
+      <button id="resume-btn" class="btn">RESUME</button>
+    </div>
+
+    <div id="gameover" class="overlay hidden">
+      <div class="gameover-title" id="gameover-title">MISSION FAILED</div>
+      <div class="final-stats">
+        <div class="s"><div class="v" id="final-score">0</div><div class="k">Score</div></div>
+                <div class="s"><div class="v" id="final-kills">0</div><div class="k">Kills</div></div>
+      </div>
+      <button id="restart-btn" class="btn">REDEPLOY</button>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
